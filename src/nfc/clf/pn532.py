@@ -25,7 +25,7 @@ Technology (type 4B Tags) and Type 1 Tag communication. It also
 supports an extended frame syntax for host communication that allows
 larger packets to be transferred. The chip has selectable UART, I2C or
 SPI host interfaces. A speciality of the PN532 is that it can manage
-two targets (cards) simultanously, although this is not used by
+two targets (cards) simultaneously, although this is not used by
 *nfcpy*.
 
 The internal chipset architecture comprises a small 8-bit MCU and a
