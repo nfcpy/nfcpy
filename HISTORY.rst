@@ -1,6 +1,112 @@
 Changelog for nfcpy
 ===================
 
+1.1.0 (unreleased)
+------------------
+
+This release implements the FeliCa Standard proprietary command set,
+including both secure messaging schemes. It also replaces the `pyDes`
+dependency with `pycryptodome` and drops support for Python versions
+before 3.8.
+
+* The `nfc.tag.tt3_sony.FelicaStandard` class implements the proprietary
+  FeliCa Standard commands for card and file system inspection: Request
+  Block Information (Ex), Request Code List, Set Parameter, Get Container
+  Issue Information, Get Container Property, Get Container ID, Get Area
+  Information, Get Node Property, Get System Status, Request Product
+  Information, Request Specification Version, Request Service v2, and
+  Reset Mode.
+
+* Services protected by a card key can now be used. The
+  `mutual_authentication` method performs the DES Authentication1 and
+  Authentication2 exchange and opens a secure session for the `read` and
+  `write` methods. The `mutual_authentication_v2` method does the same
+  for the AES-128 scheme with `read_v2` and `write_v2`. Both sessions
+  encrypt every packet, authenticate it with a MAC, and require the
+  transaction number to advance.
+
+* The session state is exposed as an `AuthenticatedContext` through the
+  `authenticated_context`, `set_authenticated_context` and
+  `clear_authenticated_context` methods, so a session can be handed to a
+  different tag instance. The `secure_transceive` method sends an
+  arbitrary command through an open session.
+
+* Service keys are derived from a key hierarchy with the static methods
+  `generate_service_keys_des` and `generate_group_key_v2_aes128`.
+
+* Card issuance is supported with the `register_issue_id`,
+  `register_area`, `register_service` and `change_system_block` methods.
+  Service keys are rotated with `change_keys`.
+
+* The `pyDes` dependency is replaced by `pycryptodome`, which also
+  provides the AES and CMAC primitives needed for the FeliCa Standard
+  v2 secure messaging. The Mifare Ultralight C and FeliCa Lite/Lite-S
+  authentication produce byte identical results as before. A 16 byte
+  Ultralight C key whose halves are equal degenerates to single DES;
+  `pycryptodome` refuses to build a 3DES cipher for such a key, so
+  `nfc.tag.tt2_nxp.triple_des_cbc` falls back to a single DES cipher.
+
+* Python 2 is no longer supported and `python_requires` is corrected to
+  `>=3.8`, which is what the code has actually needed. The trove
+  classifiers, the CI matrix and the documentation are updated to match.
+
+* Security: The MAC of a DES secure messaging packet was only verified
+  by its leading length and command code byte. The remaining six bytes
+  of the recovered pre-image are now verified as well, which restores
+  the forgery resistance from 16 to 64 bit. MAC tags and authentication
+  challenges are compared in constant time.
+
+* Bugfix: The DES secure `write` command rejected every response. A DES
+  secure response is CBC encrypted and therefore padded to a multiple of
+  8 byte, but the decrypted status flags were required to be exactly 2
+  byte. This also affected `change_keys`, which writes through the same
+  command.
+
+* The list arguments of the FeliCa Standard commands are checked against
+  the limits of the specification before a command frame is built.
+
+* A command packet is rejected when it would exceed the 255 byte that
+  the one byte data length field can announce. A wrapped around length
+  byte would have put a frame on the air that no card can answer. The
+  block count of a read is checked against what a single response packet
+  holds, which is 15 blocks for Read Without Encryption and Read v2 and
+  14 for the DES Read, because a read is bounded by its response while
+  its command stays small.
+
+* Bugfix: Status flag 2 no longer overrules status flag 1. Status flag 1
+  is the sole authority on whether a command completed, and a non-zero
+  status flag 2 alongside a normal completion is logged as a warning.
+  The memory rewrite count warning `0x71` is raised after the write has
+  been performed and some products pair it with status flag 1 `0x00`, so
+  `write`, `write_v2`, `set_parameter`, `reset_mode`, `register_area`
+  and `change_system_block` reported a completed command as a failure.
+
+* `change_keys` now takes the `node` whose key it replaces in each
+  entry, and resolves it to a position in the node list the session was
+  authenticated against. Previously every key change addressed the first
+  node of that list, so changing the key of any other node silently
+  rewrote the wrong node's key. A node the session does not cover raises
+  `ValueError`.
+
+* An `AuthenticatedContext` records the node list its session was opened
+  against, since a block list element names its target by position in
+  that list.
+
+* Security: Session keys no longer reach a log. The secure session
+  credentials and the authenticated context print the length of a key
+  instead of its bytes, and the nonces, challenges and derived keys of
+  both mutual authentications are overwritten once the session holds
+  them. `clear_authenticated_context` overwrites the session keys before
+  dropping the context.
+
+* The FeliCa card start-up time before the first polling command is
+  raised from 5 ms to the recommended 20.4 ms. A card needs up to 20 ms
+  from entering the field to being able to receive a command, so a
+  reader that polls once could miss it.
+
+* A new documentation chapter describes the FeliCa Standard commands,
+  key derivation, secure messaging and issuance.
+
 1.0.4 (2022-03-10)
 ------------------
 
